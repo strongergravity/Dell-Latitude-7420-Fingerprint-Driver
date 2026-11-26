@@ -1,0 +1,6 @@
+{
+  "name": "Latitude 7420 0A36 Fingerprint Driver Kit",
+  "description": "Linux Mint 22.3 fingerprint driver installer, Broadcom ControlVault 3 C USB probe, udev rules, and PAM configuration kit for Dell Latitude 7420 (0A36).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
