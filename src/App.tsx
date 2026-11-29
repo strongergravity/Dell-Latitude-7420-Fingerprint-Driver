@@ -10,7 +10,13 @@ import {
   type LightdmMode,
   type UsbProductId,
 } from './data/driverBuilder';
-import { createTarGzBlob, downloadTextFile, triggerDownload, type ArchiveEntry } from './utils/tarGz';
+import {
+  createTarGzBlob,
+  downloadTextFile,
+  downloadVerifiedTarGz,
+  triggerDownload,
+  type ArchiveEntry,
+} from './utils/tarGz';
 
 interface TroubleRow {
   id: string;
@@ -114,6 +120,20 @@ export default function App() {
 
       const blob = await createTarGzBlob(entries, 'latitude-7420-0a36-fp');
       triggerDownload(blob, 'latitude-7420-0a36-mint22.3-fp-driver.tar.gz');
+    } finally {
+      setIsPackaging(false);
+    }
+  };
+
+  const handleDownloadPrebuilt = async () => {
+    setIsPackaging(true);
+    try {
+      await downloadVerifiedTarGz(
+        '/releases/latitude-7420-0a36-mint22.3-fp-driver.tar.gz',
+        'latitude-7420-0a36-mint22.3-fp-driver.tar.gz'
+      );
+    } catch {
+      await handleDownloadArchive();
     } finally {
       setIsPackaging(false);
     }
@@ -228,14 +248,15 @@ export default function App() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <a
-                  href="/releases/latitude-7420-0a36-mint22.3-fp-driver.tar.gz"
-                  download="latitude-7420-0a36-mint22.3-fp-driver.tar.gz"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
+                <button
+                  type="button"
+                  onClick={handleDownloadPrebuilt}
+                  disabled={isPackaging}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 disabled:opacity-60 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
                 >
                   <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>Download Pre-Compiled Release (.tar.gz)</span>
-                </a>
+                  <span>{isPackaging ? 'Preparing...' : 'Download Pre-Compiled Release (.tar.gz)'}</span>
+                </button>
 
                 <a
                   href="/releases/latitude-7420-0a36-fp-fixes_1.2.0_amd64.deb"
@@ -734,13 +755,13 @@ export default function App() {
             >
               Reset Configuration
             </button>
-            <a
-              href="/releases/latitude-7420-0a36-mint22.3-fp-driver.tar.gz"
-              download="latitude-7420-0a36-mint22.3-fp-driver.tar.gz"
+            <button
+              type="button"
+              onClick={handleDownloadPrebuilt}
               className="text-emerald-700 hover:text-emerald-800 font-medium"
             >
               Download Release .tar.gz
-            </a>
+            </button>
           </div>
         </div>
       </footer>

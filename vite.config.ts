@@ -27,6 +27,69 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'serve-release-archives',
+        configureServer(server) {
+          server.middlewares.use('/releases', (req, res, next) => {
+            const reqPath = (req.url || '').split('?')[0].replace(/^\/+/, '');
+            if (!reqPath || reqPath.includes('..')) {
+              next();
+              return;
+            }
+            const filePath = path.resolve(__dirname, 'public/releases', reqPath);
+            if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+              next();
+              return;
+            }
+            const fileName = path.basename(filePath);
+            if (fileName.endsWith('.tar.gz')) {
+              res.setHeader('Content-Type', 'application/octet-stream');
+              res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+            } else if (fileName.endsWith('.deb')) {
+              res.setHeader('Content-Type', 'application/vnd.debian.binary-package');
+              res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+            } else if (fileName.endsWith('.txt')) {
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            } else {
+              res.setHeader('Content-Type', 'application/octet-stream');
+            }
+            res.setHeader('Cache-Control', 'no-store, no-transform');
+            const data = fs.readFileSync(filePath);
+            res.setHeader('Content-Length', String(data.length));
+            res.end(data);
+          });
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use('/releases', (req, res, next) => {
+            const reqPath = (req.url || '').split('?')[0].replace(/^\/+/, '');
+            if (!reqPath || reqPath.includes('..')) {
+              next();
+              return;
+            }
+            const filePath = path.resolve(__dirname, 'public/releases', reqPath);
+            if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+              next();
+              return;
+            }
+            const fileName = path.basename(filePath);
+            if (fileName.endsWith('.tar.gz')) {
+              res.setHeader('Content-Type', 'application/octet-stream');
+              res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+            } else if (fileName.endsWith('.deb')) {
+              res.setHeader('Content-Type', 'application/vnd.debian.binary-package');
+              res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+            } else if (fileName.endsWith('.txt')) {
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            } else {
+              res.setHeader('Content-Type', 'application/octet-stream');
+            }
+            res.setHeader('Cache-Control', 'no-store, no-transform');
+            const data = fs.readFileSync(filePath);
+            res.setHeader('Content-Length', String(data.length));
+            res.end(data);
+          });
+        },
+      },
     ],
     resolve: {
       alias: {
