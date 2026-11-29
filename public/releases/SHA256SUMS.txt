@@ -1,0 +1,2 @@
+af7acda0c3f1dba4bdd298b3387663cb1ec0f97828825be3f641d2a6046d2a4a  latitude-7420-0a36-mint22.3-fp-driver.tar.gz
+4bc86c3645e5487b41b7864b09e4e1cc84520b905173ef9fde155a5bf3a1c19f  latitude-7420-0a36-fp-fixes_1.2.0_amd64.deb

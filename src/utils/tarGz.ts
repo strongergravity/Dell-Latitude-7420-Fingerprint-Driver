@@ -1,6 +1,6 @@
 export interface ArchiveEntry {
   path: string;
-  content: string;
+  content: string | Uint8Array;
   mode?: string; // e.g. '0755' or '0644'
 }
 
@@ -25,7 +25,8 @@ export async function createTarGzBlob(entries: ArchiveEntry[], rootFolder: strin
 
   for (const entry of entries) {
     const fullPath = `${rootFolder}/${entry.path}`;
-    const contentBytes = encoder.encode(entry.content);
+    const contentBytes =
+      typeof entry.content === 'string' ? encoder.encode(entry.content) : entry.content;
     const header = new Uint8Array(512);
 
     // Split path into prefix + name if > 100 chars (ustar spec)

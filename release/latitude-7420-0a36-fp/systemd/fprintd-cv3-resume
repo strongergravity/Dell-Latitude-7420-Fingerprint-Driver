@@ -1,0 +1,31 @@
+#!/bin/sh
+# /lib/systemd/system-sleep/fprintd-cv3-resume
+# Dell Latitude 7420 (0A36) - Clean pre/post suspend lifecycle for Broadcom CV3.
+# Stops fprintd BEFORE suspend to release the USB handle cleanly (eliminating
+# stale "Device was already claimed" lockups), then waits for USB 0a5c:584x
+# re-enumeration on wake before starting fprintd—never killing an active prompt.
+
+case "$1" in
+  pre)
+    systemctl stop fprintd.service >/dev/null 2>&1 || true
+    ;;
+  post)
+    # Wait up to 3.0s for Broadcom ControlVault 3 (0a5c:5842/5843/5844) to re-appear
+    i=0
+    while [ "$i" -lt 20 ]; do
+      for dev in /sys/bus/usb/devices/*; do
+        [ -f "$dev/idVendor" ] && [ -f "$dev/idProduct" ] || continue
+        vid=$(cat "$dev/idVendor" 2>/dev/null || true)
+        pid=$(cat "$dev/idProduct" 2>/dev/null || true)
+        if [ "$vid" = "0a5c" ] && { [ "$pid" = "5842" ] || [ "$pid" = "5843" ] || [ "$pid" = "5844" ]; }; then
+          [ -w "$dev/power/control" ] && echo "on" > "$dev/power/control" 2>/dev/null || true
+          [ -w "$dev/power/autosuspend" ] && echo "-1" > "$dev/power/autosuspend" 2>/dev/null || true
+          break 2
+        fi
+      done
+      sleep 0.15
+      i=$((i + 1))
+    done
+    systemctl start fprintd.service >/dev/null 2>&1 || true
+    ;;
+esac

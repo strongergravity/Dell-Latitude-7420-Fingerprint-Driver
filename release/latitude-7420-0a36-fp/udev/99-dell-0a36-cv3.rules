@@ -1,0 +1,7 @@
+# Dell Latitude 7420 (0A36) - Broadcom ControlVault 3 Fingerprint Sensor
+# Disables USB runtime autosuspend, sets infinite autosuspend timeout, preserves
+# device state across sleep, and prevents ModemManager from probing CV3 interfaces.
+
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0a5c", ATTR{idProduct}=="5842", TEST=="power/control", ATTR{power/control}="on", ATTR{power/autosuspend}="-1", ENV{ID_MM_DEVICE_IGNORE}="1"
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0a5c", ATTR{idProduct}=="5843", TEST=="power/control", ATTR{power/control}="on", ATTR{power/autosuspend}="-1", ENV{ID_MM_DEVICE_IGNORE}="1"
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0a5c", ATTR{idProduct}=="5844", TEST=="power/control", ATTR{power/control}="on", ATTR{power/autosuspend}="-1", ENV{ID_MM_DEVICE_IGNORE}="1"

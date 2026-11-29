@@ -2,7 +2,7 @@ import { Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { DriverConfig } from '../data/driverBuilder';
 
-type ScenarioId = 'nominal' | 'missing-libssl' | 'bios-disabled' | 'post-suspend';
+type ScenarioId = 'nominal' | 'wake-race' | 'switch-user-stall' | 'bios-disabled';
 
 interface TerminalSimulatorProps {
   config: DriverConfig;
@@ -16,57 +16,48 @@ interface CommandStep {
 }
 
 const SCENARIOS: { id: ScenarioId; label: string }[] = [
-  { id: 'nominal', label: 'Nominal Install' },
-  { id: 'missing-libssl', label: 'Missing libssl1.1' },
+  { id: 'nominal', label: 'Nominal v1.2.0' },
+  { id: 'wake-race', label: 'Wake Prompt Vanish' },
+  { id: 'switch-user-stall', label: 'Switch-User Delay' },
   { id: 'bios-disabled', label: 'BIOS Sensor Off' },
-  { id: 'post-suspend', label: 'Suspend Wake Lock' },
 ];
 
 const STEPS: CommandStep[] = [
   {
-    id: 'lsusb',
-    label: '1. Hardware Probe',
-    command: 'lsusb -d 0a5c: && cat /sys/class/dmi/id/board_name',
-    getOutput: (scenario, config) => {
-      const pid = config.usbId === 'auto' ? '5843' : config.usbId.split(':')[1];
-      if (scenario === 'bios-disabled') {
-        return `0A36\n(No Broadcom 0a5c:584x device returned on USB bus)\n\nDiagnosis: Fingerprint Reader or Dell ControlVault is disabled in BIOS.\nAction: Enter BIOS Setup (F2) -> Security -> Enable Fingerprint Reader & ControlVault.`;
-      }
-      return `Bus 003 Device 004: ID 0a5c:${pid} Broadcom Corp. 58200\n0A36`;
-    },
-  },
-  {
     id: 'install',
-    label: '2. Run Installer',
+    label: '1. Run v1.2.0 Installer',
     command: 'sudo ./install-latitude-7420-fp.sh',
     getOutput: (scenario, config) => {
       const pid = config.usbId === 'auto' ? '0a5c:5843' : config.usbId;
-      const pkgVer =
-        config.driverBranch === '5.12.018-lts'
-          ? '5.12.018-0ubuntu1~22.04.01'
-          : '5.15.285-5.15.010.0-0ubuntu2~22.04.1~oem1';
-      if (scenario === 'missing-libssl') {
-        return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\n    OS: Linux Mint 22.3\n==> Resolving libssl1.1 dependency for Ubuntu 24.04 / Linux Mint 22.3...\n    Installing libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb ... done\n==> Installing libfprint-2-tod1-broadcom (${pkgVer})...\n    Setting up libfprint-2-tod1-broadcom ... done\n    Fixed missing libcrypto.so.1.1 symbol linkage for Mint 22.3.\n==> Restarting fprintd daemon ... done`;
-      }
       if (scenario === 'bios-disabled') {
-        return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\n==> Probing USB bus for Broadcom ControlVault 3 (${pid})...\nWarning: ControlVault 3 sensor not visible on USB bus.\n    Verify BIOS -> Security -> Fingerprint Reader & ControlVault are Enabled.`;
+        return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\nWarning: ControlVault 3 (${pid}) not visible on USB bus.\n    Verify BIOS -> Security -> Fingerprint Reader & ControlVault are Enabled.`;
       }
-      return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\n    OS: Linux Mint 22.3\n==> Probing USB bus for Broadcom ControlVault 3 (${pid})...\n    Detected: Bus 003 Device 004: ID ${pid} Broadcom Corp. 58200\n==> Installing base fprintd, libfprint-2-tod1${config.installFingwit ? ', fingwit' : ''} ... done\n==> Installing libfprint-2-tod1-broadcom (${pkgVer}) ... done\n${config.pinPackage ? '==> Holding libfprint-2-tod1-broadcom via apt-mark hold\n' : ''}${config.disableAutosuspend ? '==> Installed /etc/udev/rules.d/99-dell-0a36-cv3.rules\n' : ''}${config.enableResumeHook ? '==> Installed /lib/systemd/system-sleep/fprintd-cv3-resume\n' : ''}==> Built /usr/local/bin/cv3_0a36_probe\n==> Enabled PAM fingerprint authentication via pam-auth-update\n\nInstallation complete for Dell Latitude 7420 (0A36).`;
+      return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\n    OS: Linux Mint 22.3\n==> Probing USB bus for Broadcom ControlVault 3 (${pid})...\n    Detected: Bus 003 Device 004: ID ${pid} Broadcom Corp. 58200\n==> Installing base fprintd, libpam-fprintd, and TOD framework ... done\n==> Installing libfprint-2-tod1-broadcom (${config.driverBranch}) ... done\n${config.disableAutosuspend ? '==> Installed /etc/udev/rules.d/99-dell-0a36-cv3.rules (autosuspend=-1)\n' : ''}${config.enableResumeHook ? '==> Installed pre/post sleep hook /lib/systemd/system-sleep/fprintd-cv3-resume\n' : ''}${config.systemdDropIn ? '==> Installed /etc/systemd/system/fprintd.service.d/cv3-stability.conf\n' : ''}==> Installed pre-compiled /usr/local/bin/cv3_0a36_probe\n==> Tuned PAM fprintd parameters (max-tries=${config.maxTries}, timeout=${config.fprintTimeout})\n${config.dedicatedScreensaverPam ? '==> Installed dedicated /etc/pam.d/cinnamon-screensaver (pam_fingwit race bypassed)\n' : ''}==> Configured /etc/pam.d/lightdm (${config.lightdmMode} mode)\n==> Set Cinnamon lock-delay=0\n\nInstallation complete for Dell Latitude 7420 (0A36) [v1.2.0].`;
     },
   },
   {
     id: 'probe',
-    label: '3. C USB & ABI Check',
+    label: '2. Run Compiled C Probe',
     command: 'sudo cv3_0a36_probe',
-    getOutput: (scenario, config) => {
-      const pid = config.usbId === 'auto' ? '5843' : config.usbId.split(':')[1];
+    getOutput: (scenario) => {
       if (scenario === 'bios-disabled') {
-        return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\nBIOS Version: 1.38.0\n\n[WARN] Broadcom ControlVault 3 (0a5c:5842/5843/5844) not detected on USB bus.\n       Check BIOS -> Security -> Fingerprint Reader & Dell ControlVault.`;
+        return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe v1.2.0 ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\n\n[WARN] Broadcom ControlVault 3 (0a5c:5842/5843/5844) not detected on USB bus.`;
       }
-      if (scenario === 'post-suspend') {
-        return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe ===\n[OK]   Broadcom ControlVault 3 detected at Bus 003 Device 004 (ID 0a5c:${pid})\n    USB Configuration: bNumInterfaces=2, bMaxPower=100mA\n      Interface #0 (alt 0): Class=0x0b [CCID SmartCard]\n      Interface #1 (alt 0): Class=0xff [Vendor-Specific (CV3 Fingerprint)]\n\nNote: If fprintd stopped responding after lid close, run:\n  sudo systemctl restart fprintd\n${config.enableResumeHook ? 'Active mitigation: /lib/systemd/system-sleep/fprintd-cv3-resume is installed.' : 'Recommended: Enable the systemd-sleep resume hook in Config.'}`;
+      return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe v1.2.0 ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\nBIOS Version: 1.38.0\n\n[OK]   Broadcom ControlVault 3 detected (0a5c:5843)\n    Sysfs Node  : 3-4 (Bus 003 Device 004)\n    Product     : 58200 | bcdDevice: 01.02 | Serial: 0123456789ABCD\n    Interfaces  : 2 | MaxPower: 100mA\n    Power Mgmt  : control=on, autosuspend=-1 [OK]\n      Interface 3-4:1.0    Class=0x0b [CCID SmartCard] SubClass=0x00 Endpoints=3\n      Interface 3-4:1.1    Class=0xff [Vendor-Specific (CV3 Fingerprint)] SubClass=0x00 Endpoints=2\n\n=== TOD-1 Shared Library Verification ===\n[OK]   TOD plugin binary found: /usr/lib/x86_64-linux-gnu/libfprint-2/tod-1/libfprint-2-tod1-broadcom.so\n[OK]   TOD plugin dynamic dependencies resolved cleanly (dlopen succeeded)\n\n=== Mint 22.3 Wake & Lock-Screen Stability Checks ===\n[ OK ] udev autosuspend rule (/etc/udev/rules.d/99-dell-0a36-cv3.rules)\n[ OK ] systemd sleep hook    (/lib/systemd/system-sleep/fprintd-cv3-resume)\n[ OK ] systemd fprintd conf  (/etc/systemd/system/fprintd.service.d/cv3-stability.conf)\n[ OK ] cinnamon-screensaver  (/etc/pam.d/cinnamon-screensaver)\n[ OK ] lightdm PAM config    (/etc/pam.d/lightdm)`;
+    },
+  },
+  {
+    id: 'wake-check',
+    label: '3. Wake & PAM Diagnosis',
+    command: 'journalctl -b -u fprintd --since "5 min ago" | tail -n 12',
+    getOutput: (scenario, config) => {
+      if (scenario === 'wake-race') {
+        return `[ROOT CAUSE - Symptom A: Prompt disappears in 1-3 seconds on wake]\n1. Old post-resume hook ran "systemctl try-restart fprintd" 1s AFTER wake,\n   killing fprintd mid-flight while cinnamon-screensaver already held a Claim().\n2. Default Ubuntu pam_fprintd max_tries=1 / timeout=10 aborted on cold USB wake.\n\n[FIXED IN v1.2.0]\n- systemd-sleep now stops fprintd in pre) BEFORE suspend, waits for 0a5c:5843\n  USB re-enumeration in post), and starts cleanly before unlock begins.\n- PAM tuned to max-tries=${config.maxTries} timeout=${config.fprintTimeout}.`;
       }
-      return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\nBIOS Version: 1.38.0\n\n[OK]   Broadcom ControlVault 3 detected at Bus 003 Device 004 (ID 0a5c:${pid})\n    USB Configuration: bNumInterfaces=2, bMaxPower=100mA\n      Interface #0 (alt 0): Class=0x0b [CCID SmartCard], SubClass=0x00, Endpoints=3\n      Interface #1 (alt 0): Class=0xff [Vendor-Specific (CV3 Fingerprint)], SubClass=0x00, Endpoints=2\n        EP 0x81 (IN ) MaxPacket=64\n        EP 0x02 (OUT) MaxPacket=64\n    iProduct: 58200 | bcdDevice: 01.02 | Serial: 0123456789ABCD\n\n=== TOD-1 Shared Library Verification ===\n[OK]   TOD plugin binary found: /usr/lib/x86_64-linux-gnu/libfprint-2/tod-1/libfprint-2-tod1-broadcom.so\n[OK]   TOD plugin dynamic dependencies resolved cleanly (dlopen succeeded)`;
+      if (scenario === 'switch-user-stall') {
+        return `[ROOT CAUSE - Symptom B: Switch User screen + password box wait]\n1. cinnamon-screensaver hit pam_fingwit "Device was already claimed" crash\n   on wake and dropped into the fallback "Switch User" screen.\n2. slick-greeter / LightDM runs @include common-auth synchronously, hiding\n   the password box until pam_fprintd times out (10-30s).\n\n[FIXED IN v1.2.0]\n- Dedicated /etc/pam.d/cinnamon-screensaver stops the screensaver crash.\n- /etc/pam.d/lightdm (${config.lightdmMode}) prevents blocking greeter stalls.`;
+      }
+      return `systemd[1]: Stopping fprintd.service - Fingerprint Authentication Daemon...\nsystemd[1]: fprintd.service: Deactivated successfully. (pre-suspend clean release)\nkernel: usb 3-4: reset full-speed USB device number 4 using xhci_hcd\nsystemd[1]: Starting fprintd.service - Fingerprint Authentication Daemon...\nsystemd[1]: Started fprintd.service - Fingerprint Authentication Daemon.\nfprintd[4120]: Broadcom CV3 0a5c:5843 ready for VerifyStart (timeout=${config.fprintTimeout}s, tries=${config.maxTries})`;
     },
   },
   {
@@ -77,17 +68,14 @@ const STEPS: CommandStep[] = [
       if (scenario === 'bios-disabled') {
         return `Impossible to enroll: GDBus.Error:net.reactivated.Fprint.Error.NoSuchDevice: No devices available`;
       }
-      if (scenario === 'post-suspend') {
-        return `Using device /net/reactivated/Fprint/Device/0\nEnrolling right-index-finger...\nTimeout waiting for ControlVault 3 wake.\nRun: sudo systemctl restart fprintd && fprintd-enroll -f right-index-finger`;
-      }
-      return `Using device /net/reactivated/Fprint/Device/0\nEnrolling right-index-finger finger.\nEnroll result: enroll-stage-passed\nEnroll result: enroll-stage-passed\nEnroll result: enroll-stage-passed\nEnroll result: enroll-stage-passed\nEnroll result: enroll-completed\n\nUsing device /net/reactivated/Fprint/Device/0\nListing enrolled fingers:\n - #0: right-index-finger\nVerify started!\nVerifying: right-index-finger\nVerify result: verify-match (done)`;
+      return `Using device /net/reactivated/Fprint/Device/0\nEnrolling right-index-finger finger.\nEnroll result: enroll-stage-passed\nEnroll result: enroll-stage-passed\nEnroll result: enroll-stage-passed\nEnroll result: enroll-completed\n\nVerify started!\nVerifying: right-index-finger\nVerify result: verify-match (done)`;
     },
   },
 ];
 
 export function TerminalSimulator({ config }: TerminalSimulatorProps) {
   const [scenario, setScenario] = useState<ScenarioId>('nominal');
-  const [activeStepId, setActiveStepId] = useState<string>('probe');
+  const [activeStepId, setActiveStepId] = useState<string>('wake-check');
 
   const activeStep = STEPS.find((s) => s.id === activeStepId) || STEPS[0];
   const output = activeStep.getOutput(scenario, config);
@@ -97,10 +85,10 @@ export function TerminalSimulator({ config }: TerminalSimulatorProps) {
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 bg-slate-50 border-b border-slate-200">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
-            Command & Diagnostics Preview
+            Wake-Cycle Diagnosis &amp; Probe Preview
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Inspect expected terminal output on Linux Mint 22.3 across hardware states.
+            Inspect how v1.2.0 eliminates wake-prompt dropouts and Switch-User password box stalls.
           </p>
         </div>
 
