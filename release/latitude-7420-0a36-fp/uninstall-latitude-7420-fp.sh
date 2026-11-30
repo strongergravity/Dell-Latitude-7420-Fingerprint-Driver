@@ -17,7 +17,7 @@ fi
 if [[ -f /usr/share/pam-configs/fprintd.pre-lat7420.bak ]]; then
   mv -f /usr/share/pam-configs/fprintd.pre-lat7420.bak /usr/share/pam-configs/fprintd
 fi
-pam-auth-update --package --disable fprintd || true
+DEBIAN_FRONTEND=noninteractive pam-auth-update --package --disable fprintd || true
 
 echo "==> Removing udev, systemd drop-in, and sleep hooks..."
 rm -f /etc/udev/rules.d/99-dell-0a36-cv3.rules

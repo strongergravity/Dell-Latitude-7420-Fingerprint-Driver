@@ -133,6 +133,23 @@ static void check_mint_stability_hooks(void) {
                checks[i].label,
                checks[i].path);
     }
+
+    FILE *ca = fopen("/etc/pam.d/common-auth", "r");
+    if (ca) {
+        char line[512];
+        int has_fprintd = 0, has_fingwit = 0;
+        while (fgets(line, sizeof(line), ca)) {
+            if (line[0] == '#') continue;
+            if (strstr(line, "pam_fprintd.so")) has_fprintd = 1;
+            if (strstr(line, "pam_fingwit.so")) has_fingwit = 1;
+        }
+        fclose(ca);
+        if (has_fprintd && has_fingwit) {
+            printf("[WARN] common-auth contains both pam_fprintd and pam_fingwit (run installer to resolve)\n");
+        } else if (has_fprintd) {
+            printf("[ OK ] common-auth uses tuned pam_fprintd without Fingwit PAM conflict\n");
+        }
+    }
 }
 
 int main(int argc, char **argv) {

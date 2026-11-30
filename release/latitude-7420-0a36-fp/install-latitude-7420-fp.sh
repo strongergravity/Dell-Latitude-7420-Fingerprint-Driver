@@ -23,6 +23,11 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
+RESET_PRINTS=0
+if [[ "${1:-}" == "--reset-prints" ]]; then
+  RESET_PRINTS=1
+fi
+
 echo "==> Checking hardware DMI & Linux Mint 22.3 compatibility..."
 BOARD_NAME=$(cat /sys/class/dmi/id/board_name 2>/dev/null || echo "unknown")
 PRODUCT_NAME=$(cat /sys/class/dmi/id/product_name 2>/dev/null || echo "unknown")
@@ -51,6 +56,10 @@ if systemctl list-unit-files | grep -q "python3-validity.service"; then
   systemctl disable python3-validity.service || true
 fi
 
+echo "==> Checking currently installed Broadcom TOD driver version..."
+PREV_BROADCOM_VER=$(dpkg-query -W -f='${Version}' libfprint-2-tod1-broadcom 2>/dev/null || true)
+apt-mark unhold libfprint-2-tod1-broadcom >/dev/null 2>&1 || true
+
 echo "==> Installing base fprintd, libpam-fprintd, and TOD framework..."
 apt-get update -qq
 apt-get install -y \
@@ -71,8 +80,20 @@ fi
 echo "==> Downloading Broadcom Touch OEM Driver (5.12.018-lts)..."
 wget -q --show-progress -O "$WORK_DIR/libfprint-2-tod1-broadcom_5.12.018-0ubuntu1~22.04.01_amd64.deb" "http://dell.archive.canonical.com/updates/pool/public/libf/libfprint-2-tod1-broadcom/libfprint-2-tod1-broadcom_5.12.018-0ubuntu1~22.04.01_amd64.deb"
 
-echo "==> Installing libfprint-2-tod1-broadcom..."
-apt-get install -y "$WORK_DIR/libfprint-2-tod1-broadcom_5.12.018-0ubuntu1~22.04.01_amd64.deb"
+echo "==> Installing libfprint-2-tod1-broadcom (--allow-downgrades)..."
+apt-get install -y --allow-downgrades "$WORK_DIR/libfprint-2-tod1-broadcom_5.12.018-0ubuntu1~22.04.01_amd64.deb"
+NEW_BROADCOM_VER=$(dpkg-query -W -f='${Version}' libfprint-2-tod1-broadcom 2>/dev/null || true)
+echo "    Installed version: ${NEW_BROADCOM_VER:-unknown}"
+
+if [[ "$RESET_PRINTS" -eq 1 ]] || { [[ -n "$PREV_BROADCOM_VER" ]] && [[ "$PREV_BROADCOM_VER" != "$NEW_BROADCOM_VER" ]]; }; then
+  echo "==> Clearing stale fingerprint templates in /var/lib/fprint..."
+  systemctl stop fprintd >/dev/null 2>&1 || true
+  if [[ -d /var/lib/fprint ]] && [[ -n "$(ls -A /var/lib/fprint 2>/dev/null)" ]]; then
+    mkdir -p /var/backups/lat7420-fprint
+    cp -a /var/lib/fprint/. "/var/backups/lat7420-fprint/backup-$(date +%s)/" || true
+    rm -rf /var/lib/fprint/*
+  fi
+fi
 
 echo "==> Pinning libfprint-2-tod1-broadcom to prevent breaking upstream overrides..."
 apt-mark hold libfprint-2-tod1-broadcom
@@ -101,12 +122,21 @@ else
   install -m 0755 "$SCRIPT_DIR/cv3_0a36_probe" /usr/local/bin/cv3_0a36_probe
 fi
 
-echo "==> Tuning system-wide PAM fprintd parameters (max-tries=3, timeout=20)..."
+echo "==> Resolving Mint Fingwit vs fprintd PAM profile conflict & tuning timeouts..."
 if [[ -f /usr/share/pam-configs/fprintd ]]; then
   cp -n /usr/share/pam-configs/fprintd /usr/share/pam-configs/fprintd.pre-lat7420.bak || true
   sed -i -E "s/pam_fprintd\.so.*/pam_fprintd.so max-tries=3 timeout=20/g" /usr/share/pam-configs/fprintd
 fi
-pam-auth-update --package --enable fprintd
+
+PAM_DISABLE_ARGS=()
+for cfg in /usr/share/pam-configs/*; do
+  [[ -f "$cfg" ]] || continue
+  base="$(basename "$cfg")"
+  if [[ "$base" == fingwit* ]] || grep -qi "Fingwit fingerprint authentication" "$cfg" 2>/dev/null; then
+    PAM_DISABLE_ARGS+=(--disable "$base")
+  fi
+done
+DEBIAN_FRONTEND=noninteractive pam-auth-update --package ${PAM_DISABLE_ARGS[@]+""${PAM_DISABLE_ARGS[@]}""} --enable fprintd
 
 echo "==> Installing dedicated /etc/pam.d/cinnamon-screensaver (fixes wake timeout & fingwit lockups)..."
 if [[ -f /etc/pam.d/cinnamon-screensaver ]] && [[ ! -f /etc/pam.d/cinnamon-screensaver.pre-lat7420.bak ]]; then
@@ -127,17 +157,22 @@ if [[ -n "$TARGET_USER" ]] && command -v gsettings >/dev/null 2>&1; then
     gsettings set org.cinnamon.screensaver lock-delay 0 >/dev/null 2>&1 || true
 fi
 
+if [[ -f /usr/share/libfprint-2-tod1-broadcom/update-fw.py ]]; then
+  echo "==> Checking Broadcom ControlVault 3 firmware status..."
+  python3 /usr/share/libfprint-2-tod1-broadcom/update-fw.py || true
+fi
+
 echo "==> Restarting fprintd daemon..."
 systemctl restart fprintd
-sleep 1
+sleep 2
 
 echo "==> Running hardware & driver health probe..."
 /usr/local/bin/cv3_0a36_probe || true
 
 echo ""
-echo -e "${GREEN}Installation complete for Dell Latitude 7420 (0A36) [v1.2.0].${NC}"
-echo "Next steps:"
-echo "  1. Reboot once if ControlVault firmware initialized for the first time."
-echo "  2. Enroll your finger:  fprintd-enroll -f right-index-finger"
-echo "  3. Verify enrollment:   fprintd-verify"
-echo "  4. List enrolled prints: fprintd-list ${TARGET_USER:-$USER}"
+echo -e "${GREEN}Installation complete for Dell Latitude 7420 (0A36) [v1.2.1].${NC}"
+echo "Next steps (run as your normal user, NOT with sudo):"
+echo "  1. Clear any old failed prints:  fprintd-delete ${TARGET_USER:-$USER} || true"
+echo "  2. Enroll your finger via CLI:   fprintd-enroll -f right-index-finger"
+echo "  3. Wait 2s for CV3 flash commit, then verify:  sleep 2 && fprintd-verify"
+echo "  4. Reboot once if ControlVault firmware initialized for the first time."

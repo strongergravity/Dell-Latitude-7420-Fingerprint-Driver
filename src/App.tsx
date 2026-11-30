@@ -28,17 +28,31 @@ interface TroubleRow {
 
 const TROUBLESHOOTING_ROWS: TroubleRow[] = [
   {
+    id: 'pam-fingwit-conflict',
+    symptom: '"Incompatible PAM profiles selected: Fingwit fingerprint authentication..." popup',
+    cause: 'Linux Mint 22.3 pre-enables /usr/share/pam-configs/fingwit which declares Conflicts: fprintd during pam-auth-update.',
+    remediation: 'v1.2.1 detects and disables fingwit* profiles simultaneously via DEBIAN_FRONTEND=noninteractive pam-auth-update --package --disable fingwit --enable fprintd.',
+    command: 'sudo DEBIAN_FRONTEND=noninteractive pam-auth-update --package --disable fingwit --enable fprintd',
+  },
+  {
+    id: 'verify-after-enroll',
+    symptom: 'Error verifying fingerprints right after registering them',
+    cause: 'A newer broken 5.15.x Broadcom driver was not downgraded (--allow-downgrades), stale /var/lib/fprint templates remained, or Fingwit verified mid-CV3 flash commit.',
+    remediation: 'Un-hold and downgrade to 5.12.018, clear /var/lib/fprint/* (run installer with --reset-prints), enroll via CLI as normal user, wait 2s, then run fprintd-verify.',
+    command: 'sudo ./install-latitude-7420-fp.sh --reset-prints && fprintd-enroll -f right-index-finger && sleep 2 && fprintd-verify',
+  },
+  {
     id: 'wake-vanish',
     symptom: 'Prompt "press fingerprint button" vanishes in 1–3 seconds after wake',
     cause: 'Post-resume daemon restarts collided with active PAM VerifyStart() or default max_tries=1 / short wake timeout aborted on USB cold resume.',
-    remediation: 'v1.2.0 stops fprintd pre-suspend, polls 0a5c:584x re-enumeration post-wake, and sets max-tries=3 timeout=20.',
+    remediation: 'v1.2.1 stops fprintd pre-suspend, polls 0a5c:584x re-enumeration post-wake, and sets max-tries=3 timeout=20.',
     command: 'sudo cv3_0a36_probe && journalctl -b -u fprintd -n 20',
   },
   {
     id: 'switch-user-stall',
     symptom: 'Screen forces "Switch User" & waits several seconds before password box appears',
     cause: 'cinnamon-screensaver crashed on pam_fingwit claim race; slick-greeter then blocked password input waiting for pam_fprintd timeout.',
-    remediation: 'v1.2.0 isolates /etc/pam.d/cinnamon-screensaver and sets /etc/pam.d/lightdm to instant-password mode.',
+    remediation: 'v1.2.1 isolates /etc/pam.d/cinnamon-screensaver and sets /etc/pam.d/lightdm to instant-password mode.',
     command: 'cat /etc/pam.d/cinnamon-screensaver /etc/pam.d/lightdm',
   },
   {
@@ -54,13 +68,6 @@ const TROUBLESHOOTING_ROWS: TroubleRow[] = [
     cause: 'Linux Mint 22.3 (Ubuntu 24.04 Noble base) ships OpenSSL 3 and removed libssl1.1 from default repos.',
     remediation: 'Install libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb (handled automatically by install-latitude-7420-fp.sh).',
     command: 'ldd /usr/lib/x86_64-linux-gnu/libfprint-2/tod-1/libfprint-2-tod1-broadcom.so | grep "not found"',
-  },
-  {
-    id: 'validity',
-    symptom: 'Device claimed by conflicting Validity/Synaptics daemon',
-    cause: 'Previously installed python3-validity or open-fprintd blocks fprintd D-Bus ownership.',
-    remediation: 'Stop and disable python3-validity before launching stock fprintd with Broadcom TOD.',
-    command: 'sudo systemctl disable --now python3-validity && sudo systemctl restart fprintd',
   },
 ];
 
