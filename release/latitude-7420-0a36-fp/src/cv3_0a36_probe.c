@@ -13,7 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define PROBE_VERSION     "1.2.0"
+#define PROBE_VERSION     "1.2.1"
 #define BROADCOM_VID      "0a5c"
 #define TOD_PLUGIN_PATH   "/usr/lib/x86_64-linux-gnu/libfprint-2/tod-1/libfprint-2-tod1-broadcom.so"
 

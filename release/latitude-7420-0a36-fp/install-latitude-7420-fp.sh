@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dell Latitude 7420 (System Board 0A36) Fingerprint Driver Installer v1.2.0
+# Dell Latitude 7420 (System Board 0A36) Fingerprint Driver Installer v1.2.1
 # Target OS: Linux Mint 22.3 ("Zena", Ubuntu 24.04 LTS Noble Numbat base)
 # Sensor: Broadcom ControlVault 3 / BCM58200 (0a5c:5843)
 

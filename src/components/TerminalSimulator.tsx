@@ -1,6 +1,6 @@
 import { Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
-import type { DriverConfig } from '../data/driverBuilder';
+import { KIT_VERSION, type DriverConfig } from '../data/driverBuilder';
 
 type ScenarioId = 'nominal' | 'wake-race' | 'switch-user-stall' | 'bios-disabled';
 
@@ -16,7 +16,7 @@ interface CommandStep {
 }
 
 const SCENARIOS: { id: ScenarioId; label: string }[] = [
-  { id: 'nominal', label: 'Nominal v1.2.0' },
+  { id: 'nominal', label: `Nominal v${KIT_VERSION}` },
   { id: 'wake-race', label: 'Wake Prompt Vanish' },
   { id: 'switch-user-stall', label: 'Switch-User Delay' },
   { id: 'bios-disabled', label: 'BIOS Sensor Off' },
@@ -25,14 +25,14 @@ const SCENARIOS: { id: ScenarioId; label: string }[] = [
 const STEPS: CommandStep[] = [
   {
     id: 'install',
-    label: '1. Run v1.2.0 Installer',
+    label: `1. Run v${KIT_VERSION} Installer`,
     command: 'sudo ./install-latitude-7420-fp.sh',
     getOutput: (scenario, config) => {
       const pid = config.usbId === 'auto' ? '0a5c:5843' : config.usbId;
       if (scenario === 'bios-disabled') {
         return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\nWarning: ControlVault 3 (${pid}) not visible on USB bus.\n    Verify BIOS -> Security -> Fingerprint Reader & ControlVault are Enabled.`;
       }
-      return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\n    OS: Linux Mint 22.3\n==> Probing USB bus for Broadcom ControlVault 3 (${pid})...\n    Detected: Bus 003 Device 004: ID ${pid} Broadcom Corp. 58200\n==> Installing base fprintd, libpam-fprintd, and TOD framework ... done\n==> Installing libfprint-2-tod1-broadcom (${config.driverBranch}) ... done\n${config.disableAutosuspend ? '==> Installed /etc/udev/rules.d/99-dell-0a36-cv3.rules (autosuspend=-1)\n' : ''}${config.enableResumeHook ? '==> Installed pre/post sleep hook /lib/systemd/system-sleep/fprintd-cv3-resume\n' : ''}${config.systemdDropIn ? '==> Installed /etc/systemd/system/fprintd.service.d/cv3-stability.conf\n' : ''}==> Installed pre-compiled /usr/local/bin/cv3_0a36_probe\n==> Tuned PAM fprintd parameters (max-tries=${config.maxTries}, timeout=${config.fprintTimeout})\n${config.dedicatedScreensaverPam ? '==> Installed dedicated /etc/pam.d/cinnamon-screensaver (pam_fingwit race bypassed)\n' : ''}==> Configured /etc/pam.d/lightdm (${config.lightdmMode} mode)\n==> Set Cinnamon lock-delay=0\n\nInstallation complete for Dell Latitude 7420 (0A36) [v1.2.0].`;
+      return `==> Checking hardware DMI & Linux Mint 22.3 compatibility...\n    System: Latitude 7420 (Board SKU: 0A36)\n    OS: Linux Mint 22.3\n==> Probing USB bus for Broadcom ControlVault 3 (${pid})...\n    Detected: Bus 003 Device 004: ID ${pid} Broadcom Corp. 58200\n==> Installing base fprintd, libpam-fprintd, and TOD framework ... done\n==> Installing libfprint-2-tod1-broadcom (${config.driverBranch}) ... done\n${config.disableAutosuspend ? '==> Installed /etc/udev/rules.d/99-dell-0a36-cv3.rules (autosuspend=-1)\n' : ''}${config.enableResumeHook ? '==> Installed pre/post sleep hook /lib/systemd/system-sleep/fprintd-cv3-resume\n' : ''}${config.systemdDropIn ? '==> Installed /etc/systemd/system/fprintd.service.d/cv3-stability.conf\n' : ''}==> Installed pre-compiled /usr/local/bin/cv3_0a36_probe\n==> Resolving Mint Fingwit vs fprintd PAM conflict (max-tries=${config.maxTries}, timeout=${config.fprintTimeout}) ... done\n${config.dedicatedScreensaverPam ? '==> Installed dedicated /etc/pam.d/cinnamon-screensaver (pam_fingwit race bypassed)\n' : ''}==> Configured /etc/pam.d/lightdm (${config.lightdmMode} mode)\n==> Set Cinnamon lock-delay=0\n\nInstallation complete for Dell Latitude 7420 (0A36) [v${KIT_VERSION}].`;
     },
   },
   {
@@ -41,9 +41,9 @@ const STEPS: CommandStep[] = [
     command: 'sudo cv3_0a36_probe',
     getOutput: (scenario) => {
       if (scenario === 'bios-disabled') {
-        return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe v1.2.0 ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\n\n[WARN] Broadcom ControlVault 3 (0a5c:5842/5843/5844) not detected on USB bus.`;
+        return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe v${KIT_VERSION} ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\n\n[WARN] Broadcom ControlVault 3 (0a5c:5842/5843/5844) not detected on USB bus.`;
       }
-      return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe v1.2.0 ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\nBIOS Version: 1.38.0\n\n[OK]   Broadcom ControlVault 3 detected (0a5c:5843)\n    Sysfs Node  : 3-4 (Bus 003 Device 004)\n    Product     : 58200 | bcdDevice: 01.02 | Serial: 0123456789ABCD\n    Interfaces  : 2 | MaxPower: 100mA\n    Power Mgmt  : control=on, autosuspend=-1 [OK]\n      Interface 3-4:1.0    Class=0x0b [CCID SmartCard] SubClass=0x00 Endpoints=3\n      Interface 3-4:1.1    Class=0xff [Vendor-Specific (CV3 Fingerprint)] SubClass=0x00 Endpoints=2\n\n=== TOD-1 Shared Library Verification ===\n[OK]   TOD plugin binary found: /usr/lib/x86_64-linux-gnu/libfprint-2/tod-1/libfprint-2-tod1-broadcom.so\n[OK]   TOD plugin dynamic dependencies resolved cleanly (dlopen succeeded)\n\n=== Mint 22.3 Wake & Lock-Screen Stability Checks ===\n[ OK ] udev autosuspend rule (/etc/udev/rules.d/99-dell-0a36-cv3.rules)\n[ OK ] systemd sleep hook    (/lib/systemd/system-sleep/fprintd-cv3-resume)\n[ OK ] systemd fprintd conf  (/etc/systemd/system/fprintd.service.d/cv3-stability.conf)\n[ OK ] cinnamon-screensaver  (/etc/pam.d/cinnamon-screensaver)\n[ OK ] lightdm PAM config    (/etc/pam.d/lightdm)`;
+      return `=== Dell Latitude 7420 (0A36) Fingerprint Hardware Probe v${KIT_VERSION} ===\nDMI Product : Latitude 7420\nDMI Board   : 0A36\nBIOS Version: 1.38.0\n\n[OK]   Broadcom ControlVault 3 detected (0a5c:5843)\n    Sysfs Node  : 3-4 (Bus 003 Device 004)\n    Product     : 58200 | bcdDevice: 01.02 | Serial: 0123456789ABCD\n    Interfaces  : 2 | MaxPower: 100mA\n    Power Mgmt  : control=on, autosuspend=-1 [OK]\n      Interface 3-4:1.0    Class=0x0b [CCID SmartCard] SubClass=0x00 Endpoints=3\n      Interface 3-4:1.1    Class=0xff [Vendor-Specific (CV3 Fingerprint)] SubClass=0x00 Endpoints=2\n\n=== TOD-1 Shared Library Verification ===\n[OK]   TOD plugin binary found: /usr/lib/x86_64-linux-gnu/libfprint-2/tod-1/libfprint-2-tod1-broadcom.so\n[OK]   TOD plugin dynamic dependencies resolved cleanly (dlopen succeeded)\n\n=== Mint 22.3 Wake & Lock-Screen Stability Checks ===\n[ OK ] udev autosuspend rule (/etc/udev/rules.d/99-dell-0a36-cv3.rules)\n[ OK ] systemd sleep hook    (/lib/systemd/system-sleep/fprintd-cv3-resume)\n[ OK ] systemd fprintd conf  (/etc/systemd/system/fprintd.service.d/cv3-stability.conf)\n[ OK ] cinnamon-screensaver  (/etc/pam.d/cinnamon-screensaver)\n[ OK ] lightdm PAM config    (/etc/pam.d/lightdm)\n[ OK ] common-auth uses tuned pam_fprintd without Fingwit PAM conflict`;
     },
   },
   {
@@ -52,10 +52,10 @@ const STEPS: CommandStep[] = [
     command: 'journalctl -b -u fprintd --since "5 min ago" | tail -n 12',
     getOutput: (scenario, config) => {
       if (scenario === 'wake-race') {
-        return `[ROOT CAUSE - Symptom A: Prompt disappears in 1-3 seconds on wake]\n1. Old post-resume hook ran "systemctl try-restart fprintd" 1s AFTER wake,\n   killing fprintd mid-flight while cinnamon-screensaver already held a Claim().\n2. Default Ubuntu pam_fprintd max_tries=1 / timeout=10 aborted on cold USB wake.\n\n[FIXED IN v1.2.0]\n- systemd-sleep now stops fprintd in pre) BEFORE suspend, waits for 0a5c:5843\n  USB re-enumeration in post), and starts cleanly before unlock begins.\n- PAM tuned to max-tries=${config.maxTries} timeout=${config.fprintTimeout}.`;
+        return `[ROOT CAUSE - Symptom A: Prompt disappears in 1-3 seconds on wake]\n1. Old post-resume hook ran "systemctl try-restart fprintd" 1s AFTER wake,\n   killing fprintd mid-flight while cinnamon-screensaver already held a Claim().\n2. Default Ubuntu pam_fprintd max_tries=1 / timeout=10 aborted on cold USB wake.\n\n[FIXED IN v${KIT_VERSION}]\n- systemd-sleep now stops fprintd in pre) BEFORE suspend, waits for 0a5c:5843\n  USB re-enumeration in post), and starts cleanly before unlock begins.\n- PAM tuned to max-tries=${config.maxTries} timeout=${config.fprintTimeout}.`;
       }
       if (scenario === 'switch-user-stall') {
-        return `[ROOT CAUSE - Symptom B: Switch User screen + password box wait]\n1. cinnamon-screensaver hit pam_fingwit "Device was already claimed" crash\n   on wake and dropped into the fallback "Switch User" screen.\n2. slick-greeter / LightDM runs @include common-auth synchronously, hiding\n   the password box until pam_fprintd times out (10-30s).\n\n[FIXED IN v1.2.0]\n- Dedicated /etc/pam.d/cinnamon-screensaver stops the screensaver crash.\n- /etc/pam.d/lightdm (${config.lightdmMode}) prevents blocking greeter stalls.`;
+        return `[ROOT CAUSE - Symptom B: Switch User screen + password box wait]\n1. cinnamon-screensaver hit pam_fingwit "Device was already claimed" crash\n   on wake and dropped into the fallback "Switch User" screen.\n2. slick-greeter / LightDM runs @include common-auth synchronously, hiding\n   the password box until pam_fprintd times out (10-30s).\n\n[FIXED IN v${KIT_VERSION}]\n- Dedicated /etc/pam.d/cinnamon-screensaver stops the screensaver crash.\n- /etc/pam.d/lightdm (${config.lightdmMode}) prevents blocking greeter stalls.`;
       }
       return `systemd[1]: Stopping fprintd.service - Fingerprint Authentication Daemon...\nsystemd[1]: fprintd.service: Deactivated successfully. (pre-suspend clean release)\nkernel: usb 3-4: reset full-speed USB device number 4 using xhci_hcd\nsystemd[1]: Starting fprintd.service - Fingerprint Authentication Daemon...\nsystemd[1]: Started fprintd.service - Fingerprint Authentication Daemon.\nfprintd[4120]: Broadcom CV3 0a5c:5843 ready for VerifyStart (timeout=${config.fprintTimeout}s, tries=${config.maxTries})`;
     },
@@ -88,7 +88,7 @@ export function TerminalSimulator({ config }: TerminalSimulatorProps) {
             Wake-Cycle Diagnosis &amp; Probe Preview
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Inspect how v1.2.0 eliminates wake-prompt dropouts and Switch-User password box stalls.
+            Inspect how v{KIT_VERSION} eliminates wake-prompt dropouts and Switch-User password box stalls.
           </p>
         </div>
 

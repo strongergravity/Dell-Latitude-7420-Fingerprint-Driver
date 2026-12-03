@@ -4,6 +4,7 @@ import { CodeViewer } from './components/CodeViewer';
 import { TerminalSimulator } from './components/TerminalSimulator';
 import {
   DEFAULT_CONFIG,
+  KIT_VERSION,
   generateDriverFiles,
   type DriverBranch,
   type DriverConfig,
@@ -240,7 +241,7 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span>Linux Mint 22.3 (Noble)</span>
                 <span aria-hidden="true">·</span>
-                <span>Release 1.2.0</span>
+                <span>Release {KIT_VERSION}</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 [text-wrap:balance]">
@@ -248,10 +249,10 @@ export default function App() {
               </h1>
 
               <p className="text-[15px] leading-relaxed text-slate-600 max-w-2xl">
-                Release 1.2.0 eliminates post-wake fingerprint prompt dropouts and Switch-User password box
+                Release {KIT_VERSION} eliminates post-wake fingerprint prompt dropouts and Switch-User password box
                 stalls by moving <code className="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded text-slate-800">fprintd</code> cleanup
                 before suspend, isolating Cinnamon Screensaver from <code className="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded text-slate-800">pam_fingwit</code> claim
-                races, and shipping a zero-dependency pre-compiled probe binary.
+                races, automatically resolving Mint PAM profile conflicts, and shipping a zero-dependency pre-compiled probe binary.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -266,8 +267,8 @@ export default function App() {
                 </button>
 
                 <a
-                  href="/releases/latitude-7420-0a36-fp-fixes_1.2.0_amd64.deb"
-                  download="latitude-7420-0a36-fp-fixes_1.2.0_amd64.deb"
+                  href={`/releases/latitude-7420-0a36-fp-fixes_${KIT_VERSION}_amd64.deb`}
+                  download={`latitude-7420-0a36-fp-fixes_${KIT_VERSION}_amd64.deb`}
                   className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                 >
                   <Package className="w-4 h-4 text-slate-600" aria-hidden="true" />
@@ -651,7 +652,7 @@ export default function App() {
               02. Wake-Cycle Diagnosis &amp; Probe Preview
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
-              Compare the root causes of wake prompt dropouts and Switch-User stalls against v1.2.0 behavior.
+              Compare the root causes of wake prompt dropouts and Switch-User stalls against v{KIT_VERSION} behavior.
             </p>
           </div>
 
@@ -752,7 +753,7 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-[1360px] mx-auto px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
           <div>
-            Dell Latitude 7420 (0A36) Fingerprint Driver Kit v1.2.0 · Broadcom ControlVault 3 · Linux Mint 22.3
+            Dell Latitude 7420 (0A36) Fingerprint Driver Kit v{KIT_VERSION} · Broadcom ControlVault 3 · Linux Mint 22.3 · MIT License
           </div>
           <div className="flex items-center gap-4">
             <button
